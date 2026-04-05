@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TripGain — Visitor Management</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f4f6fa;
+    --surface: #ffffff;
+    --surface2: #f0f3f8;
+    --border: rgba(0,0,0,0.08);
+    --border2: rgba(0,0,0,0.15);
+    --text: #0f1f33;
+    --muted: #5a6a7e;
+    --hint: #9aaabb;
+
+    /* TripGain brand */
+    --orange: #e8721c;
+    --orange-dark: #c45c10;
+    --orange-bg: #fff3eb;
+    --orange-text: #c45c10;
+    --navy: #1a3a5c;
+    --navy-dark: #112840;
+    --navy-bg: #e8eef5;
+    --navy-text: #1a3a5c;
+
+    --green-bg: #e6f7f1;
+    --green-text: #0d7a52;
+    --red-bg: #fceaea;
+    --red-text: #b52b2b;
+    --gray-bg: #f0f2f5;
+    --gray-text: #5a6a7e;
+
+    --radius: 8px;
+    --radius-lg: 12px;
+    --font: 'Segoe UI', system-ui, sans-serif;
+    --mono: 'Cascadia Code', 'Consolas', monospace;
+  }
+
+  body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; }
+  .app { display: flex; height: 100vh; overflow: hidden; }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: 220px; flex-shrink: 0;
+    background: var(--navy);
+    display: flex; flex-direction: column; overflow-y: auto;
+  }
+  .logo-area {
+    padding: 18px 16px 14px;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  }
+  .logo-img { height: 40px; width: 140px; object-fit: cover; object-position: center; border-radius: 4px; }
+  .logo-sub {
+    font-size: 10px; font-weight: 600; letter-spacing: 1.2px;
+    text-transform: uppercase; color: rgba(255,255,255,0.45);
+  }
+  .nav { padding: 10px 0; flex: 1; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 18px; font-size: 13px; color: rgba(255,255,255,0.6);
+    cursor: pointer; transition: background 0.12s, color 0.12s;
+    border-left: 3px solid transparent;
+  }
+  .nav-item:hover { background: rgba(255,255,255,0.07); color: rgba(255,255,255,0.9); }
+  .nav-item.active {
+    background: rgba(232,114,28,0.18);
+    color: #fff;
+    border-left-color: var(--orange);
+    font-weight: 500;
+  }
+  .nav-icon { font-size: 15px; width: 20px; text-align: center; }
+  .nav-badge {
+    margin-left: auto; background: var(--orange); color: white;
+    font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 10px;
+  }
+  .sidebar-footer {
+    padding: 14px 18px; border-top: 1px solid rgba(255,255,255,0.1);
+    font-size: 11px; color: rgba(255,255,255,0.3);
+  }
+
+  /* ── Main ── */
+  .main { flex: 1; overflow-y: auto; background: var(--bg); }
+  .page { display: none; padding: 28px; max-width: 1100px; }
+  .page.active { display: block; }
+  .page-header { margin-bottom: 22px; display: flex; align-items: flex-start; justify-content: space-between; }
+  .page-header h1 { font-size: 20px; font-weight: 700; color: var(--navy); }
+  .page-header p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+  /* ── Stats ── */
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-bottom: 20px; }
+  .stat {
+    background: var(--surface); border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg); padding: 16px 18px;
+    border-top: 3px solid var(--orange);
+  }
+  .stat-label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .6px; margin-bottom: 8px; }
+  .stat-value { font-size: 28px; font-weight: 700; color: var(--navy); }
+  .stat-sub { font-size: 11px; color: var(--hint); margin-top: 4px; }
+
+  /* ── Card ── */
+  .card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 18px 20px; margin-bottom: 16px; }
+  .card-title { font-size: 14px; font-weight: 700; color: var(--navy); margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+
+  /* ── Table ── */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 8px 12px; color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; border-bottom: 0.5px solid var(--border); background: var(--surface2); }
+  td { padding: 11px 12px; border-bottom: 0.5px solid var(--border); color: var(--text); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: #fdf5ef; }
+  .empty-row td { text-align: center; padding: 28px; color: var(--hint); font-size: 13px; }
+
+  /* ── Badges ── */
+  .badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .badge-in       { background: var(--green-bg);  color: var(--green-text); }
+  .badge-out      { background: var(--gray-bg);   color: var(--gray-text); }
+  .badge-expected { background: var(--navy-bg);   color: var(--navy-text); }
+  .badge-pending  { background: var(--orange-bg); color: var(--orange-text); }
+
+  /* ── Avatar ── */
+  .avatar {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: var(--orange-bg); color: var(--orange-text);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; flex-shrink: 0;
+  }
+  .vis-row { display: flex; align-items: center; gap: 10px; }
+  .vis-name { font-weight: 500; color: var(--navy); }
+  .vis-company { font-size: 11px; color: var(--muted); }
+
+  /* ── Forms ── */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group.full { grid-column: 1 / -1; }
+  label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  input, select, textarea {
+    padding: 9px 12px; border: 1px solid var(--border2);
+    border-radius: var(--radius); font-size: 13px; color: var(--text);
+    background: var(--surface); font-family: var(--font);
+    outline: none; transition: border-color 0.15s, box-shadow 0.15s; width: 100%;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--orange);
+    box-shadow: 0 0 0 3px rgba(232,114,28,0.12);
+  }
+  textarea { resize: vertical; min-height: 72px; }
+  .btn-row { display: flex; gap: 8px; margin-top: 18px; }
+
+  /* ── Buttons ── */
+  .btn { padding: 9px 18px; border-radius: var(--radius); font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.12s; border: 1px solid var(--border2); background: var(--surface); color: var(--text); font-family: var(--font); }
+  .btn:hover { background: var(--surface2); }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary { background: var(--orange); color: white; border-color: var(--orange); }
+  .btn-primary:hover { background: var(--orange-dark); border-color: var(--orange-dark); }
+  .btn-navy { background: var(--navy); color: white; border-color: var(--navy); }
+  .btn-navy:hover { background: var(--navy-dark); }
+  .btn-danger { background: var(--red-bg); color: var(--red-text); border-color: var(--red-bg); }
+  .btn-sm { padding: 5px 12px; font-size: 12px; }
+
+  /* ── Toast ── */
+  .toast { display: none; padding: 11px 16px; border-radius: var(--radius); font-size: 13px; font-weight: 500; margin-bottom: 16px; }
+  .toast.success { display: block; background: var(--green-bg); color: var(--green-text); border: 1px solid #7dd4b4; }
+  .toast.error   { display: block; background: var(--red-bg);   color: var(--red-text);   border: 1px solid #f0a0a0; }
+
+  /* ── Notifications ── */
+  .notif { background: var(--surface2); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 8px; display: flex; align-items: flex-start; gap: 10px; }
+  .notif-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+  .dot-orange { background: var(--orange); }
+  .dot-navy   { background: var(--navy); }
+  .dot-green  { background: #0d7a52; }
+  .dot-gray   { background: #9aaabb; }
+  .notif-title { font-size: 13px; font-weight: 600; color: var(--navy); }
+  .notif-sub   { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* ── Badge preview ── */
+  .badge-preview-card {
+    border: 2px dashed var(--orange); border-radius: var(--radius-lg);
+    padding: 28px 20px; text-align: center; max-width: 300px; margin: 0 auto 20px;
+    background: linear-gradient(135deg, #fff8f3 0%, #fff 100%);
+  }
+  .badge-preview-card .bp-logo { height: 44px; width: 160px; object-fit: cover; object-position: center; margin-bottom: 12px; border-radius: 4px; }
+  .badge-preview-card .bp-divider { height: 2px; background: linear-gradient(90deg, var(--navy), var(--orange)); border-radius: 2px; margin: 10px 0; }
+  .badge-preview-card .bp-name { font-size: 22px; font-weight: 700; color: var(--navy); margin: 8px 0 4px; }
+  .badge-preview-card .bp-meta { font-size: 12px; color: var(--muted); }
+  .badge-preview-card .bp-barcode { font-size: 22px; letter-spacing: 3px; margin: 12px 0 8px; color: var(--navy); }
+  .badge-preview-card .bp-id { font-family: var(--mono); font-size: 11px; background: var(--navy-bg); color: var(--navy); padding: 4px 12px; border-radius: 4px; display: inline-block; font-weight: 600; }
+
+  /* ── Search bar ── */
+  .search-bar { display: flex; gap: 10px; margin-bottom: 14px; align-items: center; }
+  .search-bar input { flex: 1; }
+  .search-bar select { width: 140px; }
+
+  /* ── Time ── */
+  .time-col { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+
+  /* ── Section header accent ── */
+  .accent-bar { width: 3px; height: 16px; background: var(--orange); border-radius: 2px; display: inline-block; }
+
+  @media (max-width: 700px) {
+    .stats { grid-template-columns: 1fr 1fr; }
+    .form-grid { grid-template-columns: 1fr; }
+    .form-group.full { grid-column: 1; }
+    .sidebar { width: 58px; }
+    .nav-item span:not(.nav-icon) { display: none; }
+    .logo-img, .logo-sub { display: none; }
+  }
+
+  /* ── Login screen ── */
+  #login-screen {
+    position: fixed; inset: 0; z-index: 1000;
+    background: var(--bg);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .login-box {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 40px 36px;
+    width: 100%; max-width: 380px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.10);
+    text-align: center;
+  }
+  .login-logo { height: 60px; width: 220px; object-fit: cover; object-position: center; margin-bottom: 6px; border-radius: 6px; }
+  .login-tagline { font-size: 11px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin-bottom: 28px; }
+  .login-box h2 { font-size: 17px; font-weight: 700; color: var(--navy); margin-bottom: 20px; }
+  .login-box .form-group { text-align: left; margin-bottom: 14px; }
+  .login-error { background: var(--red-bg); color: var(--red-text); border: 1px solid #f0a0a0; border-radius: var(--radius); padding: 9px 13px; font-size: 13px; font-weight: 500; margin-bottom: 14px; display: none; }
+  .login-footer { margin-top: 20px; font-size: 11px; color: var(--hint); }
+  .role-pills { display: flex; gap: 8px; margin-bottom: 20px; }
+  .role-pill {
+    flex: 1; padding: 9px; border-radius: var(--radius); border: 1.5px solid var(--border2);
+    font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s;
+    background: var(--surface2); color: var(--muted);
+  }
+  .role-pill.selected { border-color: var(--orange); background: var(--orange-bg); color: var(--orange-text); }
+
+  /* ── Role badge in sidebar ── */
+  .role-tag {
+    display: inline-block; font-size: 9px; font-weight: 700; letter-spacing: .8px;
+    text-transform: uppercase; padding: 2px 7px; border-radius: 10px; margin-top: 4px;
+  }
+  .role-tag.admin    { background: rgba(232,114,28,0.25); color: #ffb47a; }
+  .role-tag.security { background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.5); }
+  .logout-btn {
+    width: 100%; margin: 8px 0 0; padding: 8px; background: rgba(255,255,255,0.07);
+    border: none; border-radius: var(--radius); color: rgba(255,255,255,0.5);
+    font-size: 12px; cursor: pointer; transition: background 0.15s;
+  }
+  .logout-btn:hover { background: rgba(255,255,255,0.14); color: #fff; }
+</style>
+</head>
+<body>
+
+<!-- Login Screen -->
+<div id="login-screen">
+  <div class="login-box">
+    <img src="tripgain-logo.webp" alt="TripGain" class="login-logo" />
+    <div class="login-tagline">Visitor Management</div>
+    <h2>Sign in to continue</h2>
+    <div class="role-pills">
+      <div class="role-pill selected" id="pill-security" onclick="selectRole('security')">🔒 Security</div>
+      <div class="role-pill" id="pill-admin" onclick="selectRole('admin')">⚙️ Admin</div>
+    </div>
+    <div id="login-error" class="login-error">Incorrect password. Please try again.</div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="login-password" placeholder="Enter password..." onkeydown="if(event.key==='Enter')doLogin()" />
+    </div>
+    <div class="btn-row" style="margin-top:8px;">
+      <button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="doLogin()">Sign in</button>
+    </div>
+    <div class="login-footer">TripGain HQ &copy; 2026</div>
+  </div>
+</div>
+
+<div class="app" id="main-app" style="display:none;">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="logo-area">
+      <img src="tripgain-logo.webp" alt="TripGain" class="logo-img" />
+      <div class="logo-sub">Visitor Management</div>
+      <div id="sidebar-role-tag" class="role-tag security">Security</div>
+    </div>
+    <nav class="nav" id="main-nav">
+      <!-- Admin-only items -->
+      <div class="nav-item admin-only active" onclick="showPage('dashboard',this)"><span class="nav-icon">▦</span><span>Dashboard</span></div>
+      <!-- Shared items -->
+      <div class="nav-item" onclick="showPage('checkin',this)">        <span class="nav-icon">↓</span><span>Check-in</span></div>
+      <!-- Admin-only items -->
+      <div class="nav-item admin-only" onclick="showPage('preregister',this)">    <span class="nav-icon">◷</span><span>Pre-register</span></div>
+      <div class="nav-item admin-only" onclick="showPage('log',this)">            <span class="nav-icon">≡</span><span>Visitor log</span></div>
+      <div class="nav-item admin-only" onclick="showPage('notifications',this)">  <span class="nav-icon">◉</span><span>Notifications</span><span class="nav-badge" id="notif-count">0</span></div>
+      <div class="nav-item admin-only" onclick="showPage('hosts',this)">          <span class="nav-icon">👤</span><span>Hosts</span></div>
+      <!-- Shared items -->
+      <div class="nav-item" onclick="showPage('badge',this)">          <span class="nav-icon">◈</span><span>Badge</span></div>
+    </nav>
+    <div class="sidebar-footer">
+      <span id="sidebar-user-label">TripGain HQ</span> &copy; 2026
+      <button class="logout-btn" onclick="doLogout()">⬡ Sign out</button>
+    </div>
+  </div>
+
+  <!-- Main content -->
+  <div class="main">
+
+    <!-- Dashboard -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-header">
+        <div><h1>Dashboard</h1><p id="dash-date">Loading...</p></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="stat-label">Checked in</div><div class="stat-value" id="stat-in">—</div><div class="stat-sub">Currently on-site</div></div>
+        <div class="stat"><div class="stat-label">Total today</div><div class="stat-value" id="stat-total">—</div><div class="stat-sub">Since midnight</div></div>
+        <div class="stat"><div class="stat-label">Expected</div><div class="stat-value" id="stat-expected">—</div><div class="stat-sub">Pre-registered today</div></div>
+        <div class="stat"><div class="stat-label">Avg duration</div><div class="stat-value" id="stat-avg">—</div><div class="stat-sub">Per visit today</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="accent-bar"></span> Currently on-site</div>
+        <table><thead><tr><th>Visitor</th><th>Host</th><th>Checked in</th><th>Purpose</th><th>Status</th><th></th></tr></thead>
+        <tbody id="onsite-table"><tr class="empty-row"><td colspan="6">Loading...</td></tr></tbody></table>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="accent-bar"></span> Expected today</div>
+        <table><thead><tr><th>Visitor</th><th>Host</th><th>Expected at</th><th>Purpose</th><th>Status</th></tr></thead>
+        <tbody id="expected-table"><tr class="empty-row"><td colspan="5">Loading...</td></tr></tbody></table>
+      </div>
+    </div>
+
+    <!-- Check-in -->
+    <div class="page" id="page-checkin">
+      <div class="page-header"><div><h1>Visitor Check-in</h1><p>Register a walk-in visitor or check out someone on-site</p></div></div>
+      <div id="ci-toast" class="toast"></div>
+      <div class="card">
+        <div class="card-title"><span class="accent-bar"></span> New check-in</div>
+        <div class="form-grid">
+          <div class="form-group"><label>Full name *</label><input id="ci-name" placeholder="Visitor full name" /></div>
+          <div class="form-group"><label>Company / Organisation</label><input id="ci-company" placeholder="Company name" /></div>
+          <div class="form-group"><label>Email</label><input id="ci-email" type="email" placeholder="visitor@example.com" /></div>
+          <div class="form-group"><label>Phone</label><input id="ci-phone" type="tel" placeholder="+91 98765 43210" /></div>
+          <div class="form-group"><label>Host employee *</label><select id="ci-host"><option value="">Select host...</option></select></div>
+          <div class="form-group"><label>Purpose of visit</label>
+            <select id="ci-purpose">
+              <option value="">Select purpose...</option>
+              <option>Client meeting</option><option>Interview</option><option>Vendor / supplier</option>
+              <option>Delivery</option><option>Personal</option><option>Other</option>
+            </select>
+          </div>
+          <div class="form-group full"><label>Notes (optional)</label><textarea id="ci-notes" placeholder="Any additional information..."></textarea></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="doCheckin()">Check in visitor</button>
+          <button class="btn" onclick="clearCheckin()">Clear</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="accent-bar"></span> Check out — currently on-site</div>
+        <table><thead><tr><th>Visitor</th><th>Host</th><th>Checked in</th><th>Purpose</th><th></th></tr></thead>
+        <tbody id="checkout-table"><tr class="empty-row"><td colspan="5">Loading...</td></tr></tbody></table>
+      </div>
+    </div>
+
+    <!-- Pre-register -->
+    <div class="page" id="page-preregister">
+      <div class="page-header"><div><h1>Pre-register Visitor</h1><p>Schedule an expected visitor in advance</p></div></div>
+      <div id="pr-toast" class="toast"></div>
+      <div class="card">
+        <div class="card-title"><span class="accent-bar"></span> Register upcoming visitor</div>
+        <div class="form-grid">
+          <div class="form-group"><label>Visitor name *</label><input id="pr-name" placeholder="Full name" /></div>
+          <div class="form-group"><label>Company</label><input id="pr-company" placeholder="Company name" /></div>
+          <div class="form-group"><label>Email</label><input id="pr-email" type="email" placeholder="visitor@example.com" /></div>
+          <div class="form-group"><label>Host employee *</label><select id="pr-host"><option value="">Select host...</option></select></div>
+          <div class="form-group"><label>Expected date *</label><input id="pr-date" type="date" /></div>
+          <div class="form-group"><label>Expected time *</label><input id="pr-time" type="time" /></div>
+          <div class="form-group full"><label>Purpose</label><input id="pr-purpose" placeholder="Reason for visit" /></div>
+          <div class="form-group full"><label>Send invite email to visitor</label>
+            <select id="pr-invite"><option value="1">Yes — send invite with directions & QR code</option><option value="0">No — skip email</option></select>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="doPreReg()">Pre-register visitor</button>
+          <button class="btn" onclick="clearPreReg()">Clear</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="accent-bar"></span> Upcoming registrations</div>
+        <table><thead><tr><th>Visitor</th><th>Host</th><th>Expected at</th><th>Purpose</th><th>Invite</th><th></th></tr></thead>
+        <tbody id="prereg-table"><tr class="empty-row"><td colspan="6">No upcoming registrations</td></tr></tbody></table>
+      </div>
+    </div>
+
+    <!-- Log -->
+    <div class="page" id="page-log">
+      <div class="page-header"><div><h1>Visitor Log</h1><p>Complete history of all visits</p></div></div>
+      <div class="card">
+        <div class="search-bar">
+          <input id="log-search" placeholder="Search by name, host, company, or purpose..." oninput="loadLog()" />
+          <select id="log-date" onchange="loadLog()">
+            <option value="all">All dates</option><option value="today">Today</option>
+            <option value="week">This week</option><option value="month">This month</option>
+          </select>
+          <select id="log-status" onchange="loadLog()">
+            <option value="all">All status</option>
+            <option value="checked_in">Checked in</option><option value="checked_out">Checked out</option>
+          </select>
+        </div>
+        <table><thead><tr><th>Visitor</th><th>Company</th><th>Host</th><th>Purpose</th><th>In</th><th>Out</th><th>Badge</th><th>Status</th></tr></thead>
+        <tbody id="log-table"><tr class="empty-row"><td colspan="8">Loading...</td></tr></tbody></table>
+      </div>
+    </div>
+
+    <!-- Notifications -->
+    <div class="page" id="page-notifications">
+      <div class="page-header"><div><h1>Notifications</h1><p>Host alerts for visitor arrivals and departures</p></div></div>
+      <div class="card">
+        <div class="card-title"><span class="accent-bar"></span> Recent activity</div>
+        <div id="notif-list"><div style="padding:20px;text-align:center;color:var(--hint);font-size:13px;">Loading...</div></div>
+      </div>
+    </div>
+
+    <!-- Hosts -->
+    <div class="page" id="page-hosts">
+      <div class="page-header"><div><h1>Hosts</h1><p>Manage TripGain employee hosts</p></div></div>
+      <div id="host-toast" class="toast"></div>
+      <div class="card">
+        <div class="card-title"><span class="accent-bar"></span> Add host</div>
+        <div class="form-grid">
+          <div class="form-group"><label>Name *</label><input id="h-name" placeholder="Full name" /></div>
+          <div class="form-group"><label>Department</label><input id="h-dept" placeholder="e.g. Engineering" /></div>
+          <div class="form-group full"><label>Email</label><input id="h-email" type="email" placeholder="employee@tripgain.com" /></div>
+        </div>
+        <div class="btn-row"><button class="btn btn-primary" onclick="addHost()">Add host</button></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="accent-bar"></span> All hosts</div>
+        <table><thead><tr><th>Name</th><th>Department</th><th>Email</th></tr></thead>
+        <tbody id="hosts-table"><tr class="empty-row"><td colspan="3">Loading...</td></tr></tbody></table>
+      </div>
+    </div>
+
+    <!-- Badge -->
+    <div class="page" id="page-badge">
+      <div class="page-header"><div><h1>Visitor Badge</h1><p>Preview and print visitor passes</p></div></div>
+      <div class="card" style="max-width:420px;">
+        <div class="card-title"><span class="accent-bar"></span> Live badge preview</div>
+        <div class="badge-preview-card">
+          <img src="tripgain-logo.webp" alt="TripGain" class="bp-logo" />
+          <div class="bp-divider"></div>
+          <div class="bp-name" id="bp-name">Guest Name</div>
+          <div class="bp-meta" id="bp-company">Company</div>
+          <div class="bp-meta" style="margin-top:6px;" id="bp-host">Host: —</div>
+          <div class="bp-meta" id="bp-date">—</div>
+          <div class="bp-barcode">▉▊▋▌▍▎▏▎▍▌▋▊▉</div>
+          <div class="bp-id" id="bp-id">VIS-0000</div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group"><label>Visitor name</label><input id="b-name" placeholder="Name" oninput="updateBadge()" /></div>
+          <div class="form-group"><label>Company</label><input id="b-co" placeholder="Company" oninput="updateBadge()" /></div>
+          <div class="form-group"><label>Host</label><input id="b-host" placeholder="Host" oninput="updateBadge()" /></div>
+          <div class="form-group"><label>Badge ID</label><input id="b-id" placeholder="VIS-2026-0001" oninput="updateBadge()" /></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="alert('Badge sent to printer!')">🖨 Print badge</button>
+          <button class="btn btn-navy" onclick="alert('Badge downloaded as PDF!')">⬇ Download PDF</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<script>
+const API = '';
+
+async function apiFetch(path, opts={}) {
+  const r = await fetch(API + path, opts);
+  return r.json();
+}
+
+function initials(name) {
+  return (name||'').split(' ').slice(0,2).map(w=>w[0]||'').join('').toUpperCase();
+}
+function fmtTime(dt) {
+  if (!dt) return '—';
+  return new Date(dt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+}
+function fmtDateTime(dt) {
+  if (!dt) return '—';
+  return new Date(dt).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+}
+
+const avatarPalette = [
+  ['#fff3eb','#c45c10'],['#e8eef5','#1a3a5c'],
+  ['#e6f7f1','#0d7a52'],['#fceaea','#b52b2b'],['#f0f3f8','#5a6a7e']
+];
+function avatarColor(name) {
+  let h=0; for(let c of (name||'')) h=(h*31+c.charCodeAt(0))&0xffff;
+  return avatarPalette[h % avatarPalette.length];
+}
+
+function visRow(v) {
+  const [bg,fg] = avatarColor(v.name);
+  return `<div class="vis-row">
+    <div class="avatar" style="background:${bg};color:${fg}">${initials(v.name)}</div>
+    <div><div class="vis-name">${v.name}</div>${v.company?`<div class="vis-company">${v.company}</div>`:''}</div>
+  </div>`;
+}
+
+function showToast(id, msg, type='success') {
+  const el = document.getElementById(id);
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  setTimeout(() => el.className='toast', 3500);
+}
+
+function showPage(id, el) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  el.classList.add('active');
+  const loaders = {dashboard:loadDashboard,checkin:loadCheckin,preregister:loadPreReg,log:loadLog,notifications:loadNotifications,hosts:loadHosts};
+  if (loaders[id]) loaders[id]();
+}
+
+async function loadDashboard() {
+  document.getElementById('dash-date').textContent = new Date().toLocaleDateString('en-IN',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  const stats = await apiFetch('/api/visitors/stats');
+  document.getElementById('stat-in').textContent       = stats.checkedIn;
+  document.getElementById('stat-total').textContent    = stats.totalToday;
+  document.getElementById('stat-expected').textContent = stats.expected;
+  document.getElementById('stat-avg').textContent      = stats.avgDuration ? stats.avgDuration+'m' : '—';
+
+  const onsite = await apiFetch('/api/visitors/on-site');
+  const ot = document.getElementById('onsite-table');
+  if (!onsite.length) ot.innerHTML='<tr class="empty-row"><td colspan="6">No visitors currently on-site</td></tr>';
+  else ot.innerHTML = onsite.map(v=>`<tr>
+    <td>${visRow(v)}</td><td>${v.host}</td>
+    <td class="time-col">${fmtTime(v.checked_in_at)}</td>
+    <td>${v.purpose||'—'}</td>
+    <td><span class="badge badge-in">Checked in</span></td>
+    <td><button class="btn btn-sm" onclick="checkout(${v.id},'${v.name}')">Check out</button></td>
+  </tr>`).join('');
+
+  const prereg = await apiFetch('/api/preregistrations');
+  const today  = new Date().toDateString();
+  const todayP = prereg.filter(p=>new Date(p.expected_at).toDateString()===today && p.status==='expected');
+  const et = document.getElementById('expected-table');
+  if (!todayP.length) et.innerHTML='<tr class="empty-row"><td colspan="5">No visitors expected today</td></tr>';
+  else et.innerHTML = todayP.map(p=>`<tr>
+    <td>${visRow(p)}</td><td>${p.host}</td>
+    <td class="time-col">${fmtTime(p.expected_at)}</td>
+    <td>${p.purpose||'—'}</td>
+    <td><span class="badge badge-expected">Expected</span></td>
+  </tr>`).join('');
+}
+
+async function loadCheckin() {
+  await populateHostSelect('ci-host');
+  const onsite = await apiFetch('/api/visitors/on-site');
+  const ct = document.getElementById('checkout-table');
+  if (!onsite.length) ct.innerHTML='<tr class="empty-row"><td colspan="5">No visitors currently on-site</td></tr>';
+  else ct.innerHTML = onsite.map(v=>`<tr>
+    <td>${visRow(v)}</td><td>${v.host}</td>
+    <td class="time-col">${fmtTime(v.checked_in_at)}</td>
+    <td>${v.purpose||'—'}</td>
+    <td><button class="btn btn-sm" onclick="checkout(${v.id},'${v.name}')">Check out</button></td>
+  </tr>`).join('');
+}
+
+async function doCheckin() {
+  const name = document.getElementById('ci-name').value.trim();
+  const host = document.getElementById('ci-host').value;
+  if (!name) return showToast('ci-toast','Please enter visitor name.','error');
+  if (!host) return showToast('ci-toast','Please select a host.','error');
+  const body = { name, host,
+    company:document.getElementById('ci-company').value,
+    email:document.getElementById('ci-email').value,
+    phone:document.getElementById('ci-phone').value,
+    purpose:document.getElementById('ci-purpose').value,
+    notes:document.getElementById('ci-notes').value,
+  };
+  const res = await apiFetch('/api/visitors/checkin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if (res.error) return showToast('ci-toast',res.error,'error');
+  showToast('ci-toast',`${name} checked in! Badge: ${res.badge_id} · Host notified.`);
+  clearCheckin(); loadCheckin(); updateNotifBadge();
+}
+
+function clearCheckin() {
+  ['ci-name','ci-company','ci-email','ci-phone','ci-notes'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('ci-host').value='';
+  document.getElementById('ci-purpose').value='';
+}
+
+async function checkout(id, name) {
+  if (!confirm(`Check out ${name}?`)) return;
+  await apiFetch(`/api/visitors/${id}/checkout`,{method:'PATCH'});
+  loadCheckin(); loadDashboard(); updateNotifBadge();
+}
+
+async function loadPreReg() {
+  await populateHostSelect('pr-host');
+  const data = await apiFetch('/api/preregistrations');
+  const pt = document.getElementById('prereg-table');
+  if (!data.length) pt.innerHTML='<tr class="empty-row"><td colspan="6">No upcoming registrations</td></tr>';
+  else pt.innerHTML = data.map(p=>`<tr>
+    <td>${visRow(p)}</td><td>${p.host}</td>
+    <td class="time-col">${fmtDateTime(p.expected_at)}</td>
+    <td>${p.purpose||'—'}</td>
+    <td>${p.invite_sent?'<span class="badge badge-in">Sent</span>':'<span class="badge badge-out">No</span>'}</td>
+    <td><button class="btn btn-sm btn-danger" onclick="deletePreReg(${p.id})">Remove</button></td>
+  </tr>`).join('');
+}
+
+async function doPreReg() {
+  const name = document.getElementById('pr-name').value.trim();
+  const host = document.getElementById('pr-host').value;
+  const date = document.getElementById('pr-date').value;
+  const time = document.getElementById('pr-time').value;
+  if (!name) return showToast('pr-toast','Please enter visitor name.','error');
+  if (!host) return showToast('pr-toast','Please select a host.','error');
+  if (!date||!time) return showToast('pr-toast','Please set expected date and time.','error');
+  const body = { name, host, expected_at:`${date}T${time}`,
+    company:document.getElementById('pr-company').value,
+    email:document.getElementById('pr-email').value,
+    purpose:document.getElementById('pr-purpose').value,
+    invite_sent:document.getElementById('pr-invite').value
+  };
+  const res = await apiFetch('/api/preregistrations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if (res.error) return showToast('pr-toast',res.error,'error');
+  showToast('pr-toast',`${name} pre-registered successfully!`);
+  clearPreReg(); loadPreReg();
+}
+
+function clearPreReg() {
+  ['pr-name','pr-company','pr-email','pr-date','pr-time','pr-purpose'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('pr-host').value='';
+}
+
+async function deletePreReg(id) {
+  if (!confirm('Remove this pre-registration?')) return;
+  await apiFetch(`/api/preregistrations/${id}`,{method:'DELETE'});
+  loadPreReg();
+}
+
+async function loadLog() {
+  const search = document.getElementById('log-search').value;
+  const date   = document.getElementById('log-date').value;
+  const status = document.getElementById('log-status').value;
+  const params = new URLSearchParams();
+  if (search) params.set('search',search);
+  if (date!=='all') params.set('date',date);
+  if (status!=='all') params.set('status',status);
+  const data = await apiFetch('/api/visitors?'+params);
+  const lt = document.getElementById('log-table');
+  if (!data.length) { lt.innerHTML='<tr class="empty-row"><td colspan="8">No visitors found</td></tr>'; return; }
+  lt.innerHTML = data.map(v=>`<tr>
+    <td>${visRow(v)}</td>
+    <td>${v.company||'—'}</td><td>${v.host}</td><td>${v.purpose||'—'}</td>
+    <td class="time-col">${fmtTime(v.checked_in_at)}</td>
+    <td class="time-col">${fmtTime(v.checked_out_at)}</td>
+    <td class="time-col">${v.badge_id||'—'}</td>
+    <td><span class="badge ${v.status==='checked_in'?'badge-in':'badge-out'}">${v.status==='checked_in'?'In':'Out'}</span></td>
+  </tr>`).join('');
+}
+
+async function loadNotifications() {
+  const data = await apiFetch('/api/notifications');
+  const nl = document.getElementById('notif-list');
+  if (!data.length) { nl.innerHTML='<div style="padding:20px;text-align:center;color:var(--hint);font-size:13px;">No notifications yet</div>'; return; }
+  const dotClass = {arrival:'dot-orange',checkout:'dot-gray',pending:'dot-navy',reminder:'dot-navy'};
+  nl.innerHTML = data.map(n=>`<div class="notif">
+    <div class="notif-dot ${dotClass[n.type]||'dot-gray'}"></div>
+    <div><div class="notif-title">${n.message}</div><div class="notif-sub">${fmtDateTime(n.created_at)}</div></div>
+  </div>`).join('');
+}
+
+async function updateNotifBadge() {
+  const data = await apiFetch('/api/notifications');
+  document.getElementById('notif-count').textContent = Math.min(data.length,99);
+}
+
+async function loadHosts() {
+  const data = await apiFetch('/api/hosts');
+  const ht = document.getElementById('hosts-table');
+  if (!data.length) { ht.innerHTML='<tr class="empty-row"><td colspan="3">No hosts found</td></tr>'; return; }
+  ht.innerHTML = data.map(h=>`<tr>
+    <td><div class="vis-row"><div class="avatar" style="background:${avatarColor(h.name)[0]};color:${avatarColor(h.name)[1]}">${initials(h.name)}</div><div class="vis-name">${h.name}</div></div></td>
+    <td>${h.department||'—'}</td><td>${h.email||'—'}</td>
+  </tr>`).join('');
+}
+
+async function addHost() {
+  const name = document.getElementById('h-name').value.trim();
+  if (!name) return showToast('host-toast','Please enter a name.','error');
+  const body = {name,department:document.getElementById('h-dept').value,email:document.getElementById('h-email').value};
+  const res = await apiFetch('/api/hosts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if (res.error) return showToast('host-toast',res.error,'error');
+  showToast('host-toast',`${name} added as host.`);
+  ['h-name','h-dept','h-email'].forEach(id=>document.getElementById(id).value='');
+  loadHosts(); populateAllHostSelects();
+}
+
+async function populateHostSelect(id) {
+  const hosts = await apiFetch('/api/hosts');
+  const sel = document.getElementById(id);
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">Select host...</option>' + hosts.map(h=>`<option value="${h.name} — ${h.department||h.name}">${h.name} — ${h.department||''}</option>`).join('');
+  sel.value = cur;
+}
+
+async function populateAllHostSelects() {
+  await populateHostSelect('ci-host');
+  await populateHostSelect('pr-host');
+}
+
+function updateBadge() {
+  const n=document.getElementById('b-name').value; if(n) document.getElementById('bp-name').textContent=n;
+  const c=document.getElementById('b-co').value;   if(c) document.getElementById('bp-company').textContent=c;
+  const h=document.getElementById('b-host').value; if(h) document.getElementById('bp-host').textContent='Host: '+h;
+  const i=document.getElementById('b-id').value;   if(i) document.getElementById('bp-id').textContent=i;
+  document.getElementById('bp-date').textContent = new Date().toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+}
+
+// ── Auth ─────────────────────────────────────────────────────────────────────
+const PASSWORDS = { security: 'guard123', admin: 'admin456' };
+let currentRole = null;
+let selectedRole = 'security';
+
+function selectRole(role) {
+  selectedRole = role;
+  document.getElementById('pill-security').classList.toggle('selected', role === 'security');
+  document.getElementById('pill-admin').classList.toggle('selected', role === 'admin');
+  document.getElementById('login-password').value = '';
+  document.getElementById('login-error').style.display = 'none';
+}
+
+function doLogin() {
+  const pw = document.getElementById('login-password').value;
+  if (pw === PASSWORDS[selectedRole]) {
+    currentRole = selectedRole;
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('main-app').style.display = 'flex';
+    applyRole(currentRole);
+    initApp();
+  } else {
+    const err = document.getElementById('login-error');
+    err.style.display = 'block';
+    document.getElementById('login-password').value = '';
+    document.getElementById('login-password').focus();
+  }
+}
+
+function doLogout() {
+  currentRole = null;
+  document.getElementById('main-app').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('login-password').value = '';
+  document.getElementById('login-error').style.display = 'none';
+  selectRole('security');
+}
+
+function applyRole(role) {
+  // Show/hide admin-only nav items
+  document.querySelectorAll('.admin-only').forEach(el => {
+    el.style.display = role === 'admin' ? 'flex' : 'none';
+  });
+
+  // Update role tag in sidebar
+  const tag = document.getElementById('sidebar-role-tag');
+  tag.textContent = role === 'admin' ? 'Admin' : 'Security';
+  tag.className = 'role-tag ' + role;
+
+  // Update sidebar user label
+  document.getElementById('sidebar-user-label').textContent =
+    role === 'admin' ? 'Admin' : 'Security';
+
+  // For security: default to check-in page
+  if (role === 'security') {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('page-checkin').classList.add('active');
+    const checkinNav = document.querySelector('.nav-item:not(.admin-only)');
+    if (checkinNav) checkinNav.classList.add('active');
+    loadCheckin();
+  }
+}
+
+async function initApp() {
+  if (currentRole === 'admin') {
+    await loadDashboard();
+    updateNotifBadge();
+  }
+  await populateAllHostSelects();
+  updateBadge();
+}
+
+// Intercept showPage to block security from admin pages
+const _origShowPage = showPage;
+window.showPage = function(id, el) {
+  const adminPages = ['dashboard','preregister','log','notifications','hosts'];
+  if (currentRole === 'security' && adminPages.includes(id)) return;
+  _origShowPage(id, el);
+};
+</script>
+</body>
+</html>
